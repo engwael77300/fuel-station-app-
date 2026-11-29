@@ -1,5 +1,4 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>إدارة محطة الوقود</title><meta name="color-scheme" content="light dark">
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0f4c5c"><link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eceff1;--cd:#fff;--tx:#13232b;--mu:#5d6b73;--bd:#d5dce0;--pt:#0b7a4b;--ds:#a86a00;--ac:#0f4c5c;--on:#fff;--rd:#b42318;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -51,18 +50,20 @@ body.dro .bk{opacity:1;pointer-events:auto}body.dro .dr{transform:none;visibilit
 #pdf table{font-size:12px;margin:0}#pdf th,#pdf td{padding:3px 4px}#pdf .st{font-size:22px}#pdf .tl{font-size:15px}#pdf .ph{padding:4px 0 8px}
 #pdf .kp{grid-template-columns:repeat(4,1fr);gap:6px}#pdf .kp div{padding:5px 6px}#pdf .kp b{font-size:15px}
 #pdf .r2{display:flex;gap:8px;align-items:flex-start}#pdf .r2>div{flex:1;min-width:0}#pdf .sg{margin-top:22px}#pdf .li{padding:3px 0}
-.syn{margin-inline-start:auto;font-size:12px;color:var(--mu)}#brs{width:auto;margin:0;padding:4px 8px}body.lo nav,body.lo #hd{display:none}
 nav{position:fixed;inset:auto 0 0 0;display:flex;background:var(--cd);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{flex:1;padding:14px 4px;border:0;background:none;color:var(--mu);font-weight:700}
 nav button.on{color:var(--ac);box-shadow:inset 0 3px 0 var(--ac)}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-</head><body><header id="hd"><button onclick="openD()" aria-label="فتح القائمة">☰</button><b>إدارة محطة الوقود</b><select id="brs" hidden onchange="swBr(this.value)" aria-label="الفرع"></select><span id="sy" class="syn"></span></header><main id="app"></main><div class="bk" onclick="closeD()"></div><aside class="dr" id="dr" aria-label="القائمة الجانبية"></aside>
+</head><body><header id="hd"><button onclick="openD()" aria-label="فتح القائمة">☰</button><b>إدارة محطة الوقود</b></header><main id="app"></main><div class="bk" onclick="closeD()"></div><aside class="dr" id="dr" aria-label="القائمة الجانبية"></aside>
 <nav><button data-t="s" onclick="go('s')">المبيعات</button><button data-t="c" onclick="go('c')">العملاء</button><button data-t="x" onclick="go('x')">المصروفات</button><button data-t="r" onclick="go('r')">التقرير</button></nav>
 <script>
-const K='fuelapp1',KP='fuelapp2';
-let S={pr:{p:0,d:0},m:{},sh:[],ow:[],cu:[],ex:[],wk:[],wc:false,st:'',orph:[]};
+const K='fuelapp1';let S=null;
+try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+let fresh=!S;
+if(!S)S={pr:{p:0,d:0},m:{},sh:[],cu:[],ex:[]};
+if(!S.ow)S.ow=[];
 let STOK=true;
 try{localStorage.setItem('_t','1');localStorage.removeItem('_t')}catch(e){STOK=false}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
@@ -75,89 +76,15 @@ Z.sh.forEach(x=>{const{nz,...r}=x;o('shifts').put(r);Object.keys(nz||{}).forEach
 Z.cu.forEach(c=>{o('customers').put({id:c.id,name:c.n});(c.tx||[]).forEach((t,i)=>o('transactions').put({customer_id:c.id,n:i+1,...t}))});
 Z.ex.forEach(x=>o('expenses').put(x));(Z.wk||[]).forEach(x=>o('workers').put(x));
 o('settings').put(Z.pr,'prices');o('settings').put(Z.m||{},'meters');o('settings').put(Z.st||'','station')}catch(e){}}
-
-/* ===== الحساب والجلسة والمزامنة ===== */
-const API_URL='';
-let P={api:'',tok:'',me:null,brs:[],seq:0,cur:'',recs:{},pend:{},owner:''};
-try{Object.assign(P,JSON.parse(localStorage.getItem(KP)||'{}'))}catch(e){}
-try{const q=new URLSearchParams(location.search).get('s');if(q&&/^https:\/\/script\.google\.com\//.test(q))P.api=q}catch(e){}
-if(!P.api)P.api=API_URL;
-const savP=()=>{try{localStorage.setItem(KP,JSON.stringify(P))}catch(e){STOK=false}};
-const RL={owner:4,manager:3,branch:2,worker:1},RN={owner:'المالك',manager:'مدير',branch:'مدير فرع',worker:'عامل'},lv=()=>P.me?RL[P.me.role]:0;
-let uc=0;const uid=()=>Date.now().toString(36)+(uc++).toString(36).padStart(3,'0')+Math.random().toString(36).slice(2,4);
-const mname=id=>(id[0]=='P'?'ماكينة بترول ':'ماكينة ديزل ')+id.slice(1);
-let D=[];
-function buildD(){const b=(P.brs||[]).find(x=>x.id==P.cur)||{petrol:4,diesel:2};D=[];for(let i=1;i<=b.petrol;i++)D.push({id:'P'+i,t:'p',n:mname('P'+i)});for(let i=1;i<=b.diesel;i++)D.push({id:'D'+i,t:'d',n:mname('D'+i)})}
-const cj=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,q)=>(o[q]=x[q],o),{}):x);
-const cp=v=>JSON.parse(JSON.stringify(v));
-function toRecs(){const B=P.cur,R={},put=(c,id,d)=>{R[B+'|'+c+'|'+id]={coll:c,id:String(id),br:B,data:cp(d)}};
-S.sh.forEach(x=>put('sh',x.id,x));S.ow.forEach(x=>put('ow',x.id,x));S.ex.forEach(x=>put('ex',x.id,x));
-S.cu.forEach(c=>{put('cu',c.id,{id:c.id,n:c.n});c.tx.forEach(t=>put('tx',t.id,Object.assign({},t,{cid:c.id})))});
-(S.orph||[]).forEach(t=>put('tx',t.id,t));
-Object.keys(S.m).forEach(k=>put('m',k,{k,v:S.m[k]}));
-if(lv()>=2)put('cfg','cfg',{pr:S.pr,st:S.st||'',wk:S.wk||[],wc:!!S.wc});
-return R}
-function build(){const B=P.cur,N={pr:{p:0,d:0},m:{},sh:[],ow:[],cu:[],ex:[],wk:[],wc:false,st:'',orph:[]},cm={},tx=[];
-Object.keys(P.recs).forEach(k=>{const r=P.recs[k];if(r.br!=B)return;const d=cp(r.data);
-if(r.coll=='sh')N.sh.push(d);else if(r.coll=='ow')N.ow.push(d);else if(r.coll=='ex')N.ex.push(d);else if(r.coll=='m')N.m[d.k]=d.v;
-else if(r.coll=='cfg'){N.pr=d.pr||N.pr;N.st=d.st||'';N.wk=d.wk||[];N.wc=!!d.wc}
-else if(r.coll=='cu'){d.tx=[];cm[d.id]=d;N.cu.push(d)}else if(r.coll=='tx')tx.push(d)});
-tx.forEach(t=>{const c=cm[t.cid];if(c){delete t.cid;c.tx.push(t)}else N.orph.push(t)});
-const by=(a,b)=>String(a.id)<String(b.id)?-1:1;
-N.cu.forEach(c=>c.tx.sort(by));N.ex.sort(by);N.sh.sort((a,b)=>(+a.id||0)-(+b.id||0)||by(a,b));N.ow.sort((a,b)=>(+a.id||0)-(+b.id||0));
-return N}
-function diff(){const B=P.cur,R=toRecs(),seen={};
-Object.keys(R).forEach(k=>{seen[k]=1;const r=R[k],o=P.recs[k];if(!o||cj(o.data)!==cj(r.data)){P.recs[k]=r;P.pend[k]=r}});
-Object.keys(P.recs).forEach(k=>{const o=P.recs[k];if(o.br==B&&!seen[k]){delete P.recs[k];P.pend[k]={coll:o.coll,id:o.id,br:B,del:1}}})}
-async function api(act,body){if(!P.api)throw Object.assign(new Error('no api'),{code:'noapi'});
-const r=await fetch(P.api,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({act,tok:P.tok},body||{}))});
-const j=await r.json();if(!j.ok)throw Object.assign(new Error(j.msg||j.error),{code:j.error});return j}
-const STL={idle:'',busy:'⟳ مزامنة...',ok:'✓ متزامن',off:'⚠ غير متصل — محفوظ على الجهاز',err:'⚠ تعذرت المزامنة'};
-let busy=false,tmr=null,syncSt='idle';
-function setSt(x){syncSt=x;const a=$('sy'),n=Object.keys(P.pend).length;if(a)a.textContent=(STL[x]||'')+(n&&x!='busy'?' ('+n+' بانتظار الإرسال)':'')}
-function sched(d){clearTimeout(tmr);tmr=setTimeout(()=>{tmr=null;sync()},d||1200)}
-const save=()=>{try{idbSet(JSON.stringify(S))}catch(e){}if(P.tok){diff();savP();setSt(busy?'busy':navigator.onLine?'idle':'off');sched()}};
-const cv=r=>({coll:r.coll,id:r.id,br:r.br,data:JSON.parse(r.json)});
-const REJ={forbidden:'لا تملك صلاحية هذا الإجراء',machines:'الماكينات غير مخصصة لك',busy:'الماكينة مستخدمة في وردية مفتوحة أخرى',bad_branch:'الفرع غير صالح'};
-function refresh(){const a=document.activeElement;if(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&tab!='m')setTimeout(refresh,4000);else V()}
-async function sync(full){
-if(!P.tok||busy)return;if(!navigator.onLine){setSt('off');return}
-busy=true;setSt('busy');let again=false,ok=false;
-try{const keys=Object.keys(P.pend),ch=keys.map(k=>P.pend[k]);
-const j=await api('sync',{since:full?0:P.seq,changes:ch});
-keys.forEach((k,i)=>{if(P.pend[k]===ch[i])delete P.pend[k]});
-const bad=[];(j.rejected||[]).forEach(x=>{delete P.pend[x.key];bad.push(x.reason)});
-let n=0;
-if(full){const nr={};j.recs.forEach(r=>{nr[r.br+'|'+r.coll+'|'+r.id]=cv(r)});P.recs=nr;Object.keys(P.pend).forEach(k=>{const p=P.pend[k];if(p.del)delete P.recs[k];else P.recs[k]=p});n=1}
-else j.recs.forEach(r=>{const k=r.br+'|'+r.coll+'|'+r.id;if(P.pend[k])return;const o=P.recs[k];if(r.del){if(o){delete P.recs[k];n++}return}const v=cv(r);if(o&&cj(o.data)===cj(v.data))return;P.recs[k]=v;n++});
-P.seq=j.seq;if(j.branches)P.brs=j.branches;savP();
-if(n){S=build();buildD();refresh()}
-ok=true;setSt('ok');
-if(bad.length){alert(REJ[bad[0]]||'تعذر قبول بعض التعديلات');again=true}
-}catch(x){if(x.code=='auth')forceOut('انتهت الجلسة، سجّل الدخول مرة أخرى');else{setSt(navigator.onLine?'err':'off');clearTimeout(tmr);tmr=setTimeout(()=>{tmr=null;sync()},30000)}}
-finally{busy=false}
-if(again)sync(true);else if(ok&&Object.keys(P.pend).length)sched(500)}
-let LERR='';
-function vlogin(){return `<div class="card" style="margin-top:36px"><h3 style="text-align:center;font-size:20px">⛽ إدارة محطة الوقود</h3>`+(P.api?`<label>اسم المستخدم<input id="lu" autocapitalize="none" autocomplete="username"></label><br><label>الرمز السري<input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key=='Enter')doLogin()"></label>${LERR?`<p class="neg">${e(LERR)}</p>`:''}<button class="pri" id="lb" style="margin-top:8px" onclick="doLogin()">دخول</button>`:`<label>رابط الخادم (يعطيك إياه المالك)<input id="lsu" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="none"></label>${LERR?`<p class="neg">${e(LERR)}</p>`:''}<button class="pri" style="margin-top:8px" onclick="setApi()">حفظ</button>`)+`</div>`}
-function setApi(){const u=$('lsu').value.trim();if(!/^https:\/\/script\.google\.com\/.+/.test(u)){LERR='الرابط غير صحيح';V();return}P.api=u;LERR='';savP();V()}
-async function doLogin(){const b=$('lb');if(b)b.disabled=true;LERR='';
-try{const j=await api('login',{username:$('lu').value.trim(),pin:$('lp').value});
-if(P.owner!==j.user.id){P.recs={};P.pend={};P.seq=0}
-P.owner=j.user.id;P.tok=j.token;P.me=j.user;P.brs=j.branches;
-P.cur=lv()>=3?(P.brs.find(x=>x.id==P.cur)?P.cur:(P.brs[0]||{}).id):P.me.branch;
-savP();S=build();buildD();tab='s';V();await sync(P.seq===0)}
-catch(x){LERR=x.code=='bad_login'?'اسم المستخدم أو الرمز السري غير صحيح':x.code=='locked'?'أُوقف الدخول 10 دقائق بسبب كثرة المحاولات الخاطئة':'تعذر الاتصال بالخادم، تحقق من الإنترنت';V()}}
-function forceOut(msg){P.tok='';P.me=null;savP();LERR=msg||'';V()}
-function logout(){if(Object.keys(P.pend).length&&!confirm('توجد بيانات لم تُرسل بعد إلى الخادم وستضيع إن خرجت الآن. هل تريد الخروج؟'))return;
-api('logout').catch(()=>{});P.tok='';P.me=null;P.recs={};P.pend={};P.seq=0;P.owner='';savP();S=build();LERR='';V()}
-function swBr(id){P.cur=id;savP();buildD();S=build();cid=null;V()}
-function normS(d){d.ow=d.ow||[];d.m=d.m||{};d.wk=d.wk||[];d.orph=d.orph||[];d.pr=d.pr||{p:0,d:0};d.cu.forEach(c=>{c.tx=c.tx||[];c.tx.forEach(t=>{if(!t.id)t.id=uid()})});d.ex.forEach(x=>{if(!x.id)x.id=uid()});d.sh.forEach(x=>{if(x.id==null)x.id=uid()});return d}
+async function idbGet(){try{const d=await idb();return await new Promise(res=>{const q=d.transaction('k').objectStore('k').get('S');q.onsuccess=()=>res(q.result);q.onerror=()=>res(null)})}catch(e){return null}}
+const save=()=>{const j=JSON.stringify(S);try{localStorage.setItem(K,j)}catch(e){STOK=false}idbSet(j)};
+const D=[];for(let i=1;i<=4;i++)D.push({id:'P'+i,t:'p',n:'ماكينة بترول '+i});for(let i=1;i<=2;i++)D.push({id:'D'+i,t:'d',n:'ماكينة ديزل '+i});
 const f=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:2});
 const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>new Date().toLocaleDateString('en-CA');
 const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
 const bal=c=>c.tx.reduce((s,t)=>s+(t.k=='w'?t.a:-t.a),0);
-const dn=id=>D.find(x=>x.id==id)||{id,t:id[0]=='P'?'p':'d',n:mname(id)};
+const dn=id=>D.find(x=>x.id==id);
 let tab='s',cid=null,RD=today(),tt='w',ei=null,xe=null,VS='',mp='set';
 const base=()=>window.claude?'https://claude.ai/artifact/MCWWibcQv5N6JF5PUpSn7d':location.href.split('#')[0];
 const $=id=>document.getElementById(id);
@@ -166,31 +93,23 @@ const mt=id=>dn(id).t;
 const tsum=(id,k)=>{let s=0;if(id==null)return 0;S.cu.forEach(c=>c.tx.forEach(t=>{if(t.sid==id&&t.k==k)s+=t.a}));return s};
 const crOf=id=>tsum(id,'w'),pyOf=id=>tsum(id,'p');
 const num=(id,x='')=>`<input type="number" inputmode="decimal" min="0" step="any" id="${id}" ${x}>`;
-function V(){
-const app=$('app');
-if(!P.tok||!P.me){document.body.classList.add('lo');app.innerHTML=vlogin();return}
-document.body.classList.remove('lo');
-const tabs=lv()>=2?['s','c','x','r']:['s','c'];if(tab!='m'&&tabs.indexOf(tab)<0)tab=tabs[0];
-const bs=$('brs');if(bs){const sh=lv()>=3&&P.brs.length>1;bs.hidden=!sh;if(sh)bs.innerHTML=P.brs.map(b=>`<option value="${e(b.id)}" ${b.id==P.cur?'selected':''}>${e(b.name)}</option>`).join('')}
-app.innerHTML=(STOK?'':'<div class="card ban r">تنبيه: المتصفح لا يسمح بحفظ البيانات في هذا الوضع. احفظ نسخة احتياطية بانتظام.</div>')+({s:vs,c:vc,x:vx,r:vr,m:vm})[tab]();
-document.querySelectorAll('nav button').forEach(b=>{b.hidden=tabs.indexOf(b.dataset.t)<0;b.classList.toggle('on',b.dataset.t==tab)});
-if(tab=='s')calc();if(tab=='c'&&$('fm'))fillM(true);if(tab=='r')mkqr($('qr'),link(RD),150);if(tab=='m'&&mp=='usr'&&UE!=null&&$('um'))fillUM(true)}
+function V(){document.getElementById('app').innerHTML=(STOK?'':'<div class="card ban r">تنبيه: المتصفح لا يسمح بحفظ البيانات في هذا الوضع، وقد تضيع عند إغلاق الصفحة. احفظ نسخة احتياطية بانتظام.</div>')+({s:vs,c:vc,x:vx,r:vr,m:vm})[tab]();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));if(tab=='s')calc();if(tab=='c'&&$('fm'))fillM(true);if(tab=='r')mkqr($('qr'),link(RD),150)}
 function go(t){tab=t;cid=null;xe=null;VS='';V()}
 /* المبيعات والورديات */
 function vs(){
 const ow={};S.ow.forEach(o=>o.ms.forEach(i=>ow[i]=o.w));
-let h=`<div class="card sum"><div><span>سعر اللتر (من الإعدادات)</span><b>بترول ${f(S.pr.p)} — ديزل ${f(S.pr.d)}</b></div>${!S.pr.p||!S.pr.d?'<small class="neg">لم تُحدد الأسعار بعد</small> ':''}${lv()>=2?'<button class="lk" onclick="openM(\'set\')">فتح الإعدادات</button>':''}</div>`;
-h+=`<div class="card"><h3>فتح وردية جديدة</h3>${lv()<2?`<div class="mh">${e(P.me.name)}</div>`:`<label>اسم العامل<input id="wn" list="wl" autocomplete="off"></label><datalist id="wl">${(S.wk||[]).map(x=>`<option value="${e(x.n)}">`).join('')}</datalist>`}<div class="mc">`+D.filter(d=>lv()>=2||(P.me.machines||[]).includes(d.id)).map(d=>`<label class="ck"><input type="checkbox" class="mk" value="${d.id}" ${ow[d.id]?'disabled':''}> ${d.n}${ow[d.id]?` <small>(${e(ow[d.id])})</small>`:''}</label>`).join('')+`</div><button class="pri" onclick="openS()">فتح الوردية</button></div>`;
-S.ow.filter(o=>lv()>=2||o.u==P.me.id).forEach(o=>{h+=`<div class="card"><h3>وردية ${e(o.w)} <small>${o.d}</small></h3>`;
+let h=`<div class="card sum"><div><span>سعر اللتر (من الإعدادات)</span><b>بترول ${f(S.pr.p)} — ديزل ${f(S.pr.d)}</b></div>${!S.pr.p||!S.pr.d?'<small class="neg">لم تُحدد الأسعار بعد</small> ':''}<button class="lk" onclick="openM('set')">فتح الإعدادات</button></div>`;
+h+=`<div class="card"><h3>فتح وردية جديدة</h3><label>اسم العامل<input id="wn" list="wl" autocomplete="off"></label><datalist id="wl">${(S.wk||[]).map(x=>`<option value="${e(x.n)}">`).join('')}</datalist><div class="mc">`+D.map(d=>`<label class="ck"><input type="checkbox" class="mk" value="${d.id}" ${ow[d.id]?'disabled':''}> ${d.n}${ow[d.id]?` <small>(${e(ow[d.id])})</small>`:''}</label>`).join('')+`</div><button class="pri" onclick="openS()">فتح الوردية</button></div>`;
+S.ow.forEach(o=>{h+=`<div class="card"><h3>وردية ${e(o.w)} <small>${o.d}</small></h3>`;
 o.ms.forEach(id=>{const d=dn(id);h+=`<div class="mh"><span class="b ${d.t}">${d.t=='p'?'بترول':'ديزل'}</span> ${d.n}</div>`;
 [0,1].forEach(i=>{const k=id+i;h+=`<div class="nz"><b>خرطوم ${i+1}</b><label>السابق<input type="number" inputmode="decimal" min="0" step="any" value="${S.m[k]??''}" onchange="setP('${k}',this)"></label><label>الحالي${num('c'+k,'oninput="calc()" onchange="chkR(\''+k+'\')"')}</label><span class="lt" id="l${k}">0 ل</span></div>`})});
 h+=crl(o.id)+`<div class="sum" id="t${o.id}"></div><button class="pri ok" onclick="closeS(${o.id})">قفل الوردية</button><button class="lk neg" onclick="cancelS(${o.id})">إلغاء الوردية</button></div>`});
 const t=S.sh.filter(x=>x.d==today());
 if(t.length)h+=`<div class="card"><h3>ورديات اليوم المقفلة</h3>`+t.map(x=>`<div class="li"><span>${e(x.w||'—')}<br><small>بترول ${f(x.pl)} ل — ديزل ${f(x.dl)} ل</small></span><b>${f(x.a)}</b></div>`).join('')+'</div>';
 return h}
-function openS(){const w=lv()<2?P.me.name:$('wn').value.trim(),ms=[...document.querySelectorAll('.mk:checked')].map(x=>x.value);
+function openS(){const w=wn.value.trim(),ms=[...document.querySelectorAll('.mk:checked')].map(x=>x.value);
 if(!w)return alert('اكتب اسم العامل');if(!ms.length)return alert('اختر الماكينات التي استلمها العامل');
-const wr=(S.wk||[]).find(x=>x.n==w);S.ow.push({id:Date.now(),w,d:today(),ms,wg:wr?+wr.g||0:0,u:P.me.id});save();V()}
+const wr=(S.wk||[]).find(x=>x.n==w);S.ow.push({id:Date.now(),w,d:today(),ms,wg:wr?+wr.g||0:0});save();V()}
 function cancelS(id){if(confirm('إلغاء هذه الوردية بدون حفظ؟')){S.ow=S.ow.filter(x=>x.id!=id);save();V()}}
 function crl(id){const r=[];if(id!=null)S.cu.forEach(c=>c.tx.forEach(t=>{if(t.sid==id)r.push([c,t])}));
 if(!r.length)return '';return '<div class="mh">حركات العملاء على هذه الوردية</div>'+r.map(([c,t])=>`<div class="li"><span>${e(c.n)}<br><small>${t.k=='w'?'سحب آجل'+(t.m?' — '+dn(t.m).n:''):'سداد مستلم'}</small></span><b>${t.k=='w'?'−':'+'}${f(t.a)}</b></div>`).join('')}
@@ -213,15 +132,10 @@ const cp=crLit(id,'p'),cd=crLit(id,'d');
 if(pl<cp)return alert('كمية البترول المباعة ('+f(pl)+' ل) أقل من البترول الآجل المسجل على هذه الوردية ('+f(cp)+' ل). راجع قراءات العدادات.');
 if(dl<cd)return alert('كمية الديزل المباعة ('+f(dl)+' ل) أقل من الديزل الآجل المسجل على هذه الوردية ('+f(cd)+' ل). راجع قراءات العدادات.');
 const pa=pl*S.pr.p,da=dl*S.pr.d;
-S.sh.push({id,d:o.d,w:o.w,ms:o.ms,pl,dl,pa,da,a:pa+da,nz,wg:o.wg||0,u:o.u});ch.forEach(([k,v])=>S.m[k]=v);S.ow=S.ow.filter(x=>x.id!=id);save();V()}
+S.sh.push({id,d:o.d,w:o.w,ms:o.ms,pl,dl,pa,da,a:pa+da,nz,wg:o.wg||0});ch.forEach(([k,v])=>S.m[k]=v);S.ow=S.ow.filter(x=>x.id!=id);save();V()}
 /* العملاء */
 const cw=c=>sum(c.tx.filter(t=>t.k=='w'),'a'),cp=c=>sum(c.tx.filter(t=>t.k=='p'),'a');
-function vc(){return lv()>=2?vcFull():vcWorker()}
-function vcWorker(){
-if(cid){const c=S.cu.find(x=>x.id==cid);if(!c){cid=null;return vcWorker()}
-tt='w';ei=null;return `<button class="lk" onclick="cid=null;V()">رجوع</button><div class="card"><h3>${e(c.n)}</h3><small>سحب آجل على وردية مفتوحة</small></div>`+fform(c)}
-return `<div class="card"><input id="q" placeholder="بحث باسم العميل" oninput="srch()"><div class="tw"><table id="ct">`+S.cu.map(c=>`<tr class="tap" data-n="${e(c.n)}" onclick="cid=${c.id};V()"><td><b>${e(c.n)}</b></td></tr>`).join('')+`</table></div></div>`+(S.cu.length?'':'<small>لا يوجد عملاء بعد. اطلب من المدير إضافة العميل.</small>')}
-function vcFull(){
+function vc(){
 if(cid){const c=S.cu.find(x=>x.id==cid);if(!c){cid=null;return vc()}
 const b=bal(c);
 let h=`<button class="lk" onclick="cid=null;ei=null;V()">رجوع للعملاء</button><div class="card"><h3>${e(c.n)}</h3><small>المبلغ المستحق على العميل</small><div class="big ${b>0?'neg':''}">${f(b)}</div><div class="sum"><div><span>إجمالي السحب الآجل</span><b>${f(cw(c))}</b></div><div><span>إجمالي السداد</span><b>${f(cp(c))}</b></div></div><button class="lk" onclick="renC()">تعديل الاسم</button> <button class="lk neg" onclick="delC()">حذف العميل</button></div>`+fform(c);
@@ -240,10 +154,10 @@ h+=`<div class="card"><input id="q" placeholder="بحث باسم العميل" o
 function srch(){const q=$('q').value.trim();document.querySelectorAll('#ct tr[data-n]').forEach(r=>r.hidden=!r.dataset.n.includes(q))}
 function fform(c){
 const t=ei!=null?c.tx[ei]:null,k=t?t.k:tt,old=t&&!t.sid;
-const os=S.ow.filter(o=>lv()>=2||o.u==P.me.id);if(t&&t.sid&&!os.find(x=>x.id==t.sid)){const x=fsh(t.sid);if(x)os.push({...x,closed:1})}
+const os=S.ow.slice();if(t&&t.sid&&!os.find(x=>x.id==t.sid)){const x=fsh(t.sid);if(x)os.push({...x,closed:1})}
 const so=os.map(o=>`<option value="${o.id}" ${t&&t.sid==o.id?'selected':''}>${e(o.w)} — ${o.d}${o.closed?' (مقفلة)':''}</option>`).join('');
 let h='<div class="card"><h3>'+(t?'تعديل حركة':'تسجيل حركة')+'</h3>';
-if(!t&&lv()>=2)h+=`<div class="seg"><button class="${k=='w'?'on':''}" onclick="tt='w';V()">سحب آجل</button><button class="${k=='p'?'on':''}" onclick="tt='p';V()">سداد</button></div>`;
+if(!t)h+=`<div class="seg"><button class="${k=='w'?'on':''}" onclick="tt='w';V()">سحب آجل</button><button class="${k=='p'?'on':''}" onclick="tt='p';V()">سداد</button></div>`;
 const dt=`<label>التاريخ<input type="date" id="fd" value="${t?t.d:today()}"></label>`;
 if(k=='w'){
 if(!os.length&&!old)return h+'<small>لتسجيل سحب آجل افتح وردية أولاً من تبويب المبيعات، حتى يُحسب المبلغ على العميل وليس على العامل.</small></div>';
@@ -264,7 +178,7 @@ if(!(init&&t)){if($('fl').value)calcA();else if($('fa').value)calcL()}}
 function calcA(){const p=pr();if(!p)return hint($('ft').value?'حدد سعر اللتر من الإعدادات':'اختر نوع المادة أولاً');const l=+$('fl').value;$('fa').value=l>0?r2(l*p):''}
 function calcL(){const p=pr();if(!p)return hint($('ft').value?'حدد سعر اللتر من الإعدادات':'اختر نوع المادة أولاً');const a=+$('fa').value;$('fl').value=a>0?r2(a/p):''}
 function saveTx(){const c=S.cu.find(x=>x.id==cid),old=ei!=null?c.tx[ei]:null,k=old?old.k:tt,a=+$('fa').value,d=$('fd').value||today(),sv=$('fs').value;
-const o={id:old?old.id:uid(),d,k,a};if(sv)o.sid=+sv;
+const o={d,k,a};if(sv)o.sid=+sv;
 if(k=='w'){const ty=$('ft').value;if(!ty)return alert('اختر نوع المادة (بترول أو ديزل)');
 if(!sv&&!(old&&!old.sid))return alert('اختر الوردية');
 const m=$('fm').value;if(!m&&!(old&&!old.sid))return alert('لا توجد ماكينة من هذه المادة في الوردية المختارة');
@@ -283,7 +197,7 @@ let h=`<div class="card"><h3>${x?'تعديل مصروف':'تسجيل مصروف'
 if(!S.ex.length)return h+'<small>لا توجد مصروفات مسجلة</small>';
 h+='<div class="card"><h3>سجل المصروفات</h3>'+S.ex.map((v,i)=>[v,i]).reverse().slice(0,40).map(([v,i])=>`<div class="li"><span>${e(v.n)}<br><small>${v.d}</small></span><span class="ac"><b>${f(v.a)}</b><button class="x" onclick="xe=${i};V();scrollTo(0,0)" aria-label="تعديل">✎</button><button class="x" onclick="dx(${i})" aria-label="حذف">×</button></span></div>`).join('')+'</div>';return h}
 function addX(){const n=$('xd').value.trim(),a=+$('xa').value,d=$('xt').value||today();if(!n||!(a>0))return alert('اكتب البيان والمبلغ');
-const o={id:xe!=null?S.ex[xe].id:uid(),d,n,a};if(xe!=null)S.ex[xe]=o;else S.ex.push(o);xe=null;save();V()}
+const o={d,n,a};if(xe!=null)S.ex[xe]=o;else S.ex.push(o);xe=null;save();V()}
 function dx(i){if(confirm('حذف هذا المصروف؟')){S.ex.splice(i,1);xe=null;save();V()}}
 /* التقرير */
 function vr(){
@@ -360,59 +274,18 @@ await saveFile(`daily-report-${RD}.pdf`,pdf.output('blob'))}
 catch(x){if(!x||x.code!='declined')alert('تعذر إنشاء الملف'+(x&&x.code?' ('+x.code+')':''))}
 finally{c.remove();b.disabled=false;b.textContent='تصدير التقرير PDF'}}
 /* النسخ الاحتياطي */
-const menu=()=>{const m=[];if(lv()>=2)m.push(['set','الإعدادات'],['usr','المستخدمون']);if(lv()>=3)m.push(['br','الفروع'],['bk','النسخ الاحتياطي']);m.push(['pin','تغيير الرمز السري'],['out','تسجيل الخروج']);return m};
-function openD(){$('dr').innerHTML=`<div style="margin-bottom:8px"><b>${e(P.me?P.me.name:'')}</b><br><small>${P.me?RN[P.me.role]:''}</small></div>`+menu().map(([id,t])=>`<button class="it ${tab=='m'&&mp==id?'on':''}" onclick="openM('${id}')">${t}</button>`).join('');document.body.classList.add('dro')}
+const MENU=[['set','الإعدادات'],['bk','النسخ الاحتياطي']];
+function openD(){$('dr').innerHTML='<h3 style="margin:0 0 8px">القائمة</h3>'+MENU.map(([id,t])=>`<button class="it ${tab=='m'&&mp==id?'on':''}" onclick="openM('${id}')">${t}</button>`).join('');document.body.classList.add('dro')}
 function closeD(){document.body.classList.remove('dro')}
-function openM(id){closeD();if(id=='out')return logout();tab='m';mp=id;cid=null;xe=null;VS='';ULd=false;UE=null;BE=null;V();scrollTo(0,0)}
+function openM(id){tab='m';mp=id;cid=null;xe=null;VS='';closeD();V();scrollTo(0,0)}
 addEventListener('keydown',ev=>{if(ev.key=='Escape')closeD()});
-function vm(){const need={set:2,usr:2,br:3,bk:3,pin:1};if(lv()<(need[mp]||2))mp='pin';return mp=='bk'?vbk():mp=='usr'?vu():mp=='br'?vbr():mp=='pin'?vpin():vset()}
-let UL=[],ULd=false,UE=null,BE=null;
-async function loadUsers(){try{const j=await api('users');UL=j.users;P.brs=j.branches||P.brs;ULd=true;savP();if(tab=='m'&&mp=='usr')V()}catch(x){ULd=true;alert('تعذر تحميل المستخدمين، تحقق من الاتصال')}}
-const myRoles=()=>lv()>=4?['manager','branch','worker']:lv()>=3?['branch','worker']:['worker'];
-const brOpts=sel=>P.brs.map(b=>`<option value="${e(b.id)}" ${b.id==sel?'selected':''}>${e(b.name)}</option>`).join('');
-function vu(){
-if(!ULd){loadUsers();return '<div class="card"><small>جارٍ التحميل...</small></div>'}
-if(UE!=null)return uform();
-return `<button class="pri" onclick="UE='new';V()">إضافة مستخدم</button><div class="card"><h3>المستخدمون</h3><div class="tw"><table><tr><th>الاسم</th><th>الدور</th><th>الفرع</th><th>الماكينات</th></tr>`+UL.map(u=>`<tr class="${RL[u.role]<lv()?'tap':''}" ${RL[u.role]<lv()?`onclick="UE='${u.id}';V()"`:''}><td><b>${e(u.name)}</b><br><small>${e(u.username)}${u.active?'':' — موقوف'}</small></td><td>${RN[u.role]}</td><td>${e((P.brs.find(b=>b.id==u.branch)||{}).name||'')}</td><td>${(u.machines||[]).join('، ')}</td></tr>`).join('')+'</table></div></div>'}
-function uform(){const nw=UE=='new',rs=myRoles(),u=nw?{role:rs[rs.length-1],branch:lv()>=3?(P.cur||(P.brs[0]||{}).id):P.me.branch,machines:[],active:1}:UL.find(x=>x.id==UE);
-if(!u){UE=null;return vu()}
-return `<button class="lk" onclick="UE=null;V()">رجوع</button><div class="card"><h3>${nw?'مستخدم جديد':'تعديل مستخدم'}</h3>
-<label>الاسم الكامل<input id="un" value="${e(u.name||'')}"></label><br>
-<label>اسم الدخول (أحرف إنجليزية أو أرقام)<input id="uu" value="${e(u.username||'')}" ${nw?'':'disabled'} autocapitalize="none"></label><br>
-<label>الرمز السري${nw?'':' (اتركه فارغاً لعدم التغيير)'}<input id="up" type="password" autocomplete="new-password"></label><br>
-<label>الدور<select id="ur" onchange="fillUM()">${rs.map(r=>`<option value="${r}" ${u.role==r?'selected':''}>${RN[r]}</option>`).join('')}</select></label><br>
-${lv()>=3?`<label>الفرع<select id="ub" onchange="fillUM()">${brOpts(u.branch)}</select></label><br>`:''}
-<div id="um"></div>
-<label class="ck"><input type="checkbox" id="ua" ${u.active?'checked':''}> الحساب فعّال</label>
-<button class="pri" onclick="saveU()">حفظ</button></div>`}
-function fillUM(init){const el=$('um');if(!el)return;const role=$('ur').value,bid=$('ub')?$('ub').value:P.me.branch;
-if(role!='worker'){el.innerHTML='';return}
-const b=P.brs.find(x=>x.id==bid);if(!b){el.innerHTML='';return}
-const u=UE=='new'?null:UL.find(x=>x.id==UE),sel=init?(u?u.machines:[]):[...document.querySelectorAll('.umk:checked')].map(x=>x.value);
-const ids=[];for(let i=1;i<=b.petrol;i++)ids.push('P'+i);for(let i=1;i<=b.diesel;i++)ids.push('D'+i);
-el.innerHTML='<label>الماكينات المخصصة للعامل</label><div class="mc">'+ids.map(id=>`<label class="ck"><input type="checkbox" class="umk" value="${id}" ${sel.includes(id)?'checked':''}> ${mname(id)}</label>`).join('')+'</div>'}
-async function saveU(){const role=$('ur').value,x={id:UE=='new'?undefined:UE,name:$('un').value.trim(),username:$('uu').value.trim(),pin:$('up').value,role,branch:$('ub')?$('ub').value:P.me.branch,machines:[...document.querySelectorAll('.umk:checked')].map(i=>i.value),active:$('ua').checked};
-if(role=='worker'&&!x.machines.length)return alert('اختر ماكينة واحدة على الأقل للعامل');
-try{const j=await api('userSave',{user:x});UL=j.users;UE=null;V()}catch(er){alert(er.message)}}
-function vbr(){
-if(BE!=null){const b=BE=='new'?{name:'',petrol:4,diesel:2}:(P.brs.find(x=>x.id==BE)||{name:'',petrol:4,diesel:2});
-return `<button class="lk" onclick="BE=null;V()">رجوع</button><div class="card"><h3>${BE=='new'?'فرع جديد':'تعديل الفرع'}</h3><label>اسم الفرع<input id="bn" value="${e(b.name)}"></label><div class="row" style="margin-top:8px"><label>ماكينات البترول<input id="bp" type="number" min="0" max="9" value="${b.petrol}"></label><label>ماكينات الديزل<input id="bd" type="number" min="0" max="9" value="${b.diesel}"></label></div><small>لكل ماكينة خرطومان.</small><button class="pri" style="margin-top:8px" onclick="saveB()">حفظ</button></div>`}
-return `<button class="pri" onclick="BE='new';V()">إضافة فرع</button><div class="card"><h3>الفروع</h3><table><tr><th>الفرع</th><th>بترول</th><th>ديزل</th></tr>`+P.brs.map(b=>`<tr class="tap" onclick="BE='${e(b.id)}';V()"><td><b>${e(b.name)}</b></td><td>${b.petrol}</td><td>${b.diesel}</td></tr>`).join('')+'</table></div>'}
-async function saveB(){const x={id:BE=='new'?undefined:BE,name:$('bn').value.trim(),petrol:+$('bp').value,diesel:+$('bd').value};
-try{const j=await api('branchSave',{branch:x});P.brs=j.branches;savP();BE=null;buildD();V()}catch(er){alert(er.message)}}
-function vpin(){return `<div class="card"><h3>تغيير الرمز السري</h3><label>الرمز الحالي<input id="po" type="password"></label><br><label>الرمز الجديد (4 إلى 20)<input id="pn" type="password"></label><button class="pri" style="margin-top:8px" onclick="chgPin()">حفظ</button></div>`}
-async function chgPin(){try{await api('pin',{old:$('po').value,pin:$('pn').value});alert('تم تغيير الرمز السري');$('po').value='';$('pn').value=''}catch(er){alert(er.message)}}
-function extra(){const l=location.origin+location.pathname+'?s='+encodeURIComponent(P.api);
-return `<div class="card"><h3>رابط دعوة المستخدمين</h3><input readonly value="${e(l)}" onclick="this.select()"><small>أرسل هذا الرابط لمن سيستخدم التطبيق فتفتح له شاشة الدخول جاهزة.</small></div><div class="card"><h3>استيراد بيانات النسخة القديمة</h3><small>ينقل بيانات النسخة السابقة المحفوظة على هذا الجهاز إلى الفرع الحالي.</small><button class="pri" style="margin-top:8px" onclick="importOld()">استيراد</button></div>`}
-function importOld(){let d=null;try{d=JSON.parse(localStorage.getItem(K))}catch(x){}
-if(!d||!Array.isArray(d.sh)||!Array.isArray(d.cu)||!Array.isArray(d.ex))return alert('لا توجد بيانات قديمة على هذا الجهاز');
-if(!confirm('سيتم استبدال بيانات الفرع الحالي ببيانات النسخة القديمة. متابعة؟'))return;S=normS(d);save();V();alert('تم الاستيراد')}
+function vm(){return mp=='bk'?vbk():vset()}
 function vset(){const w=S.wk||[];
 return `<div class="card"><h3>المحطة</h3><label>اسم المحطة (يظهر في التقرير)<input id="stn" value="${e(S.st||'')}" onchange="S.st=this.value.trim();save()"></label></div>
 <div class="card"><h3>أسعار المشتقات (سعر اللتر)</h3><div class="row"><label>بترول${num('sp','value="'+(S.pr.p||'')+'" onchange="setPr(\'p\',this.value)"')}</label><label>ديزل${num('sd','value="'+(S.pr.d||'')+'" onchange="setPr(\'d\',this.value)"')}</label></div><small>يُطبَّق السعر عند قفل الوردية، فتغييره لا يؤثر على الورديات المقفلة سابقاً.</small></div>
 <div class="card"><h3>العمال وأجورهم</h3><div class="row"><label style="flex:2">اسم العامل<input id="wkn"></label><label>الأجر لكل وردية${num('wkg')}</label></div><button class="pri" onclick="addW()">إضافة عامل</button>`
 +(w.length?'<table><tr><th>العامل</th><th>الأجر</th><th></th></tr>'+w.map((x,i)=>`<tr><td>${e(x.n)}</td><td><input type="number" inputmode="decimal" min="0" step="any" value="${x.g}" style="width:90px;margin:0;padding:6px" onchange="setW(${i},this.value)"></td><td><button class="x" onclick="delW(${i})" aria-label="حذف">×</button></td></tr>`).join('')+'</table>':'<small>لم تُضف أسماء عمال بعد</small>')
-+`<label class="ck" style="margin-top:8px"><input type="checkbox" ${S.wc?'checked':''} onchange="S.wc=this.checked;save()"> خصم أجور الورديات من صافي النقد اليومي</label><small>يُسجَّل أجر العامل مع كل وردية يفتحها باسمه.</small></div>`+(lv()>=3?extra():'')}
++`<label class="ck" style="margin-top:8px"><input type="checkbox" ${S.wc?'checked':''} onchange="S.wc=this.checked;save()"> خصم أجور الورديات من صافي النقد اليومي</label><small>يُسجَّل أجر العامل مع كل وردية يفتحها باسمه.</small></div>`}
 function setPr(t,v){if(v===''||+v<0){alert('أدخل سعراً صحيحاً');V();return}S.pr[t]=+v;save()}
 function addW(){const n=$('wkn').value.trim(),g=+$('wkg').value||0;if(!n)return alert('اكتب اسم العامل');if(g<0)return alert('الأجر لا يكون سالباً');
 S.wk=S.wk||[];const x=S.wk.find(q=>q.n==n);if(x)x.g=g;else S.wk.push({n,g});save();V()}
@@ -424,10 +297,7 @@ async function bkExport(){
 try{await saveFile(`fuel-backup-${today()}.json`,JSON.stringify({v:1,t:new Date().toISOString(),S}));S.bk=today();save();V()}catch(x){if(!x||x.code!='declined')alert('تعذر حفظ الملف'+(x&&x.code?' ('+x.code+')':''))}}
 function bkRestore(inp){const fl=inp.files[0];if(!fl)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result),d=j.S||j;if(!d||!d.pr||!Array.isArray(d.sh)||!Array.isArray(d.cu)||!Array.isArray(d.ex))throw 0;
 if(!confirm('سيتم استبدال كل البيانات الحالية بالنسخة المختارة. متابعة؟')){inp.value='';return}
-S=normS(d);save();V();alert('تم استرجاع النسخة')}catch(x){alert('الملف غير صالح')}};r.readAsText(fl)}
-function start(){if(P.tok&&P.me){S=build();buildD();V();sync(P.seq===0)}else V()}
-start();chk();addEventListener('hashchange',chk);
-addEventListener('online',()=>{if(P.tok)sync()});addEventListener('offline',()=>setSt('off'));
-setInterval(()=>{if(P.tok&&document.visibilityState!='hidden')sync()},40000);
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+S=d;if(!S.ow)S.ow=[];if(!S.m)S.m={};save();V();alert('تم استرجاع النسخة')}catch(x){alert('الملف غير صالح')}};r.readAsText(fl)}
+V();chk();addEventListener('hashchange',chk);
+if(fresh)idbGet().then(v=>{try{const d=JSON.parse(v);if(d&&d.pr&&Array.isArray(d.sh)&&!S.sh.length&&!S.cu.length&&!S.ex.length){S=d;if(!S.ow)S.ow=[];if(!S.m)S.m={};V()}}catch(e){}});
 </script></body></html>
